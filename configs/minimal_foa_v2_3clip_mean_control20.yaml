@@ -1,0 +1,141 @@
+experiment_type: foa
+source_image_dir: /home/gpuadmin/dby/RAB/repos/FOA-Attack/resources/images/bigscale/nips17
+target_image_dir: /home/gpuadmin/dby/RAB/repos/FOA-Attack/resources/images/target_images/1
+keywords_json: /home/gpuadmin/dby/RAB/repos/FOA-Attack/resources/images/target_images/1/keywords.json
+pairs_csv: ""
+output_dir: outputs/minimal_foa_v2_3clip_mean_control20
+save_adv_images: true
+limit_samples: 20
+device: cuda
+seed: 42
+
+pairing:
+  mode: index_aligned
+  source_extensions: [".jpg", ".jpeg", ".png", ".JPEG"]
+  target_extensions: [".jpg", ".jpeg", ".png", ".JPEG"]
+
+attack_backbone:
+  type: open_clip_vit
+  model_name: ViT-B-32
+  pretrained: /home/gpuadmin/.cache/clip/ViT-B-32.pt
+  input_size: 224
+  hook_layer: -3
+  freeze_weights: true
+
+surrogates:
+  ensemble_enabled: true
+  aggregation: mean
+  models:
+    - name: clip_vit_b32
+      type: open_clip_vit
+      model_name: ViT-B-32
+      pretrained: /home/gpuadmin/.cache/clip/ViT-B-32.pt
+      enabled: true
+      hook_layer: -3
+      init_weight: 1.0
+      freeze_weights: true
+    - name: clip_vit_b16
+      type: open_clip_vit
+      model_name: ViT-B-16
+      pretrained: /home/gpuadmin/.cache/clip/ViT-B-16.pt
+      enabled: true
+      hook_layer: -3
+      init_weight: 1.0
+      freeze_weights: true
+    - name: clip_vitg14_laion
+      type: hf_clip_model
+      model_name: CLIP-ViT-G-14-laion2B-s12B-b42K
+      pretrained_source: hf_clip_model
+      hf_model_id: laion/CLIP-ViT-g-14-laion2B-s12B-b42K
+      local_files_only: true
+      model_path: /home/gpuadmin/.cache/huggingface/hub/models--laion--CLIP-ViT-G-14-laion2B-s12B-b42K/snapshots/4b0305adc6802b2632e11cbe6606a9bdd43d35c9
+      pretrained: none
+      enabled: true
+      hook_layer: -3
+      init_weight: 1.0
+      freeze_weights: true
+
+ensemble:
+  mode: mean
+  normalize_weights: true
+  dynamic:
+    enabled: false
+    update_period: 1
+    temperature: 1.0
+    ema_momentum: 0.9
+    min_weight: 0.05
+    max_weight: 0.90
+    strategy: slow_learner_boost
+    reference_loss: initial
+    log_weights: true
+
+attack:
+  epsilon: 0.062745098
+  steps: 20
+  alpha: 0.003921569
+  norm: linf
+  clamp_min: 0.0
+  clamp_max: 1.0
+  lambda_g: 1.0
+  lambda_s: 0.5
+  lambda_f: 0.5
+  lambda_d: 0.05
+  lambda_c: 0.2
+
+attribution:
+  mode: target_gradient_mean
+  stability_mode: representation_stability
+  version: v2
+  score_aggregation: image_space_mean
+  mask_source: ensemble
+
+stability:
+  num_views: 4
+  brightness: 0.1
+  contrast: 0.1
+  gaussian_noise_std: 0.01
+  blur_kernel: 3
+  blur_sigma: 0.5
+  augmentations:
+    brightness: true
+    contrast: true
+    gaussian_noise: true
+    blur: true
+    crop: false
+    affine: false
+    translation: false
+
+mask:
+  type: binary
+  stable_coverage: 0.3
+  fragile_coverage: 0.3
+  smoothing:
+    enabled: true
+    blur_kernel_size: 7
+    blur_sigma: 2.0
+  update:
+    mode: static
+    period: 20
+  contribution_matched:
+    num_random_trials: 10000
+
+satd_raw:
+  version: v2
+  stability_mode: representation_stability
+  disjoint_strategy: coverage_preserving
+  allow_stable_fragile_overlap: false
+  stable_coverage: 0.3
+  fragile_coverage: 0.3
+  lambda_drop: 0.05
+  margin_delta: 0.03
+  lambda_consistency: 0.2
+  mask_update:
+    mode: static
+
+variants:
+  - global_only
+  - random_split
+  - count_matched
+  - contribution_sum_matched
+  - contribution_distribution_matched
+  - satd_margin_rep

@@ -1,0 +1,53 @@
+experiment_type: proxy
+image_dir: ""
+label_csv: ""
+output_dir: outputs/minimal_proxy
+limit_samples: 10
+device: cuda
+seed: 42
+
+attack_backbone:
+  type: timm_vit
+  model_name: deit_small_patch16_224
+  pretrained: true
+  input_size: 224
+  hook_layer: -3
+
+attack:
+  epsilon: 0.062745098
+  steps: 20
+  alpha: 0.003137255
+  norm: linf
+  clamp_min: 0.0
+  clamp_max: 1.0
+  lambda_g: 1.0
+  lambda_s: 0.5
+  lambda_f: 0.5
+
+stability:
+  num_views: 4
+  color_jitter_strength: 0.1
+  brightness: 0.1
+  contrast: 0.1
+  gaussian_noise_std: 0.01
+  blur_kernel: 3
+  blur_sigma: 0.5
+
+mask:
+  type: binary
+  stable_coverage: 0.3
+  fragile_coverage: 0.3
+
+victim_models:
+  - vit_base_patch16_224
+  - resnet50
+  - convnext_tiny
+
+variants:
+  - global_only
+  - global_stable
+  - global_fragile
+  - full_satd
+  - random_split
+  - shuffled_stability
+  - contribution_matched

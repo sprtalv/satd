@@ -1,0 +1,134 @@
+experiment_type: foa
+foa_root: /home/gpuadmin/dby/RAB/repos/FOA-Attack
+source_image_dir: /home/gpuadmin/dby/RAB/repos/FOA-Attack/resources/images/bigscale/nips17
+target_image_dir: /home/gpuadmin/dby/RAB/repos/FOA-Attack/resources/images/target_images/1
+keywords_json: /home/gpuadmin/dby/RAB/repos/FOA-Attack/resources/images/target_images/1/keywords.json
+pairs_csv: ""
+output_dir: outputs/minimal_foa_v2_smoke
+save_adv_images: true
+limit_samples: 2
+device: cuda
+seed: 42
+
+pairing:
+  mode: index_aligned
+  source_extensions: [".jpg", ".jpeg", ".png", ".JPEG"]
+  target_extensions: [".jpg", ".jpeg", ".png", ".JPEG"]
+
+attack_backbone:
+  type: open_clip_vit
+  model_name: ViT-B-32
+  pretrained: /home/gpuadmin/.cache/clip/ViT-B-32.pt
+  input_size: 224
+  hook_layer: -3
+  freeze_weights: true
+  auto_fallback_on_graph_error: true
+
+surrogates:
+  ensemble_enabled: true
+  aggregation: mean
+  models:
+    - name: clip_vit_b32
+      type: open_clip_vit
+      model_name: ViT-B-32
+      pretrained: /home/gpuadmin/.cache/clip/ViT-B-32.pt
+      enabled: true
+      hook_layer: -3
+      init_weight: 1.0
+      freeze_weights: true
+
+ensemble:
+  mode: mean
+  normalize_weights: true
+  dynamic:
+    enabled: false
+    update_period: 1
+    temperature: 1.0
+    ema_momentum: 0.9
+    min_weight: 0.05
+    max_weight: 0.90
+    strategy: slow_learner_boost
+    reference_loss: initial
+    log_weights: true
+
+fallback_attack_backbone:
+  type: timm_vit
+  model_name: deit_small_patch16_224
+  pretrained: false
+  input_size: 224
+  hook_layer: -3
+
+attack:
+  epsilon: 0.062745098
+  steps: 3
+  alpha: 0.003921569
+  norm: linf
+  clamp_min: 0.0
+  clamp_max: 1.0
+  lambda_g: 1.0
+  lambda_s: 0.5
+  lambda_f: 0.5
+  lambda_d: 0.5
+  lambda_c: 0.2
+
+attribution:
+  mode: target_gradient_mean
+  stability_mode: gradient_consistency
+  version: v2
+  score_aggregation: image_space_mean
+  mask_source: ensemble
+
+stability:
+  num_views: 4
+  brightness: 0.1
+  contrast: 0.1
+  gaussian_noise_std: 0.01
+  blur_kernel: 3
+  blur_sigma: 0.5
+  augmentations:
+    brightness: true
+    contrast: true
+    gaussian_noise: true
+    blur: true
+    crop: false
+    affine: false
+    translation: false
+
+mask:
+  type: binary
+  stable_coverage: 0.3
+  fragile_coverage: 0.3
+  smoothing:
+    enabled: true
+    blur_kernel_size: 7
+    blur_sigma: 2.0
+  update:
+    mode: periodic
+    period: 20
+  contribution_matched:
+    num_random_trials: 128
+
+variants:
+  - satd_v2_full
+  - global_only
+
+caption:
+  prompt: "Describe this image in one concise sentence."
+  default_model: mock
+  mock_caption_file: ""
+  allow_mock_benchmark: false
+  existing_caption_file: ""
+  blip_model_name: Salesforce/blip-image-captioning-base
+  blip_local_only: true
+  qwen_vl_python: /home/gpuadmin/anaconda3/envs/vlm/bin/python
+  llava_local_path: /home/gpuadmin/.cache/huggingface/hub/models--llava-hf--llava-1.5-7b-hf
+  qwen_vl_local_path: /home/gpuadmin/.cache/huggingface/hub/models--Qwen--Qwen2.5-VL-3B-Instruct
+
+scoring:
+  keyword_success_mode: hit_count_at_least
+  keyword_success_threshold: 1
+  lowercase: true
+  semantic_score_placeholder: null
+
+satd_raw:
+  allow_stable_fragile_overlap: false

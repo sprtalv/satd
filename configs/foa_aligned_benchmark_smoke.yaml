@@ -1,0 +1,126 @@
+experiment:
+  name: satd_foa_aligned_benchmark_smoke
+  seed: 42
+  device: cuda
+  limit_samples: 2
+  output_dir: outputs
+  run_id: foa_benchmark_smoke_v2
+
+data:
+  foa_root: /home/gpuadmin/dby/RAB/repos/FOA-Attack
+  source_image_dir: /home/gpuadmin/dby/RAB/repos/FOA-Attack/resources/images/bigscale/nips17
+  target_image_dir: /home/gpuadmin/dby/RAB/repos/FOA-Attack/resources/images/target_images/1
+  keywords_json: /home/gpuadmin/dby/RAB/repos/FOA-Attack/resources/images/target_images/1/keywords.json
+  pairs_csv: ""
+  image_size: 224
+  source_dataset_name: nips17
+  target_dataset_name: foa_target_images
+
+attack_budget:
+  norm: linf
+  epsilon: 0.062745098
+  alpha: 0.003921569
+  steps: 3
+  random_start: false
+  clamp_min: 0.0
+  clamp_max: 1.0
+
+surrogates:
+  ensemble_enabled: false
+  models:
+    - name: ViT-B-32
+      type: open_clip_vit
+      pretrained: /home/gpuadmin/.cache/clip/ViT-B-32.pt
+      weight: 1.0
+      hook_layer: -3
+      enabled: true
+      freeze_weights: true
+  dynamic_weighting:
+    enabled: false
+    temperature: 1.0
+    init_weight: uniform
+
+satd:
+  version: v2
+  enabled: true
+  contribution_mode: target_gradient_mean
+  stability_mode: gradient_consistency
+  stability_num_views: 2
+  stability_augmentations:
+    brightness: 0.05
+    contrast: 0.05
+    gaussian_noise_std: 0.005
+    blur_kernel: 3
+    blur_sigma: 0.5
+  augmentations:
+    brightness: true
+    contrast: true
+    gaussian_noise: true
+    blur: true
+    crop: false
+    affine: false
+    translation: false
+  stable_coverage: 0.3
+  fragile_coverage: 0.3
+  binary_mask: true
+  lambda_global: 1.0
+  lambda_stable: 0.5
+  lambda_drop: 0.5
+  lambda_consistency: 0.2
+  mask_smoothing:
+    enabled: true
+    blur_kernel_size: 7
+    blur_sigma: 2.0
+  mask_update:
+    mode: periodic
+    period: 20
+  contribution_matched:
+    enabled: true
+    method: random_search
+    num_random_trials: 32
+    max_relative_error: 1.0
+
+methods:
+  direct_comparison:
+    - name: global_only
+      type: satd_internal
+      adv_dir: ""
+      enabled: true
+    - name: satd_v2_full
+      type: satd_internal
+      adv_dir: ""
+      enabled: true
+  plug_in: []
+
+caption:
+  enabled: false
+  prompt: Describe this image in one concise sentence.
+  allow_mock_benchmark: false
+  models: []
+
+semantic_judge:
+  enabled: false
+  backend: existing_score_csv_loader
+  model: gpt-4o-mini
+  api_provider: openai
+  api_env_key: OPENAI_API_KEY
+  threshold: 0.5
+  prompt_template: ""
+  existing_score_csv: ""
+
+keyword_scoring:
+  enabled: false
+  exact: true
+  normalized: true
+  kmr_alpha: 1
+  kmr_beta: 2
+  kmr_gamma: all
+  target_valid_required: false
+
+outputs:
+  save_adv_images: true
+  save_captions: false
+  save_manifest: false
+  save_attack_audit: true
+  save_variant_summary: false
+  save_semantic_scores: false

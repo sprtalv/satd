@@ -1,0 +1,14 @@
+outputs/
+wandb/
+__pycache__/
+*.pyc
+.pytest_cache/
+.ipynb_checkpoints/
+*.pt
+*.pth
+*.ckpt
+*.npy
+*.npz
+*.log
+*.csv
+.DS_Store

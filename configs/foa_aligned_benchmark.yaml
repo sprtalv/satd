@@ -1,0 +1,283 @@
+experiment:
+  name: satd_foa_aligned_benchmark
+  seed: 42
+  device: cuda
+  limit_samples: 20
+  output_dir: outputs
+  run_id: foa_benchmark_pilot20
+
+data:
+  foa_root: /home/gpuadmin/dby/RAB/repos/FOA-Attack
+  source_image_dir: /home/gpuadmin/dby/RAB/repos/FOA-Attack/resources/images/bigscale/nips17
+  target_image_dir: /home/gpuadmin/dby/RAB/repos/FOA-Attack/resources/images/target_images/1
+  keywords_json: /home/gpuadmin/dby/RAB/repos/FOA-Attack/resources/images/target_images/1/keywords.json
+  pairs_csv: ""
+  image_size: 224
+  source_dataset_name: nips17
+  target_dataset_name: foa_target_images
+
+attack_budget:
+  norm: linf
+  epsilon: 0.062745098
+  alpha: 0.003921569
+  steps: 300
+  random_start: false
+  clamp_min: 0.0
+  clamp_max: 1.0
+
+surrogates:
+  ensemble_enabled: true
+  aggregation: mean
+  models:
+    - name: clip_vit_b16
+      type: open_clip_vit
+      model_name: ViT-B-16
+      pretrained: /home/gpuadmin/.cache/clip/ViT-B-16.pt
+      init_weight: 1.0
+      hook_layer: -3
+      enabled: true
+      freeze_weights: true
+    - name: clip_vit_b32
+      type: open_clip_vit
+      model_name: ViT-B-32
+      pretrained: /home/gpuadmin/.cache/clip/ViT-B-32.pt
+      init_weight: 1.0
+      hook_layer: -3
+      enabled: true
+      freeze_weights: true
+    - name: clip_vitg14_laion
+      type: open_clip_vit
+      model_name: ViT-g-14
+      pretrained: /home/gpuadmin/.cache/clip/ViT-g-14-laion2B-s12B-b42K.pt
+      init_weight: 1.0
+      hook_layer: -3
+      enabled: false
+      freeze_weights: true
+
+ensemble:
+  mode: mean
+  normalize_weights: true
+  dynamic:
+    enabled: false
+    update_period: 1
+    temperature: 1.0
+    ema_momentum: 0.9
+    min_weight: 0.05
+    max_weight: 0.90
+    strategy: slow_learner_boost
+    reference_loss: initial
+    log_weights: true
+
+satd:
+  version: v2
+  enabled: true
+  contribution_mode: target_gradient_mean
+  stability_mode: gradient_consistency
+  score_aggregation: image_space_mean
+  mask_source: ensemble
+  stability_num_views: 4
+  brightness_strength: 0.1
+  contrast_strength: 0.1
+  gaussian_noise_std: 0.01
+  blur_kernel: 3
+  blur_sigma: 0.5
+  augmentations:
+    brightness: true
+    contrast: true
+    gaussian_noise: true
+    blur: true
+    crop: false
+    affine: false
+    translation: false
+  stable_coverage: 0.3
+  fragile_coverage: 0.3
+  allow_stable_fragile_overlap: false
+  binary_mask: true
+  lambda_global: 1.0
+  lambda_stable: 0.5
+  lambda_drop: 0.5
+  lambda_fragile: 0.5
+  lambda_consistency: 0.2
+  mask_smoothing:
+    enabled: true
+    blur_kernel_size: 7
+    blur_sigma: 2.0
+  mask_update:
+    mode: periodic
+    period: 20
+  contribution_matched:
+    enabled: true
+    method: random_search
+    num_random_trials: 128
+    max_relative_error: 0.1
+
+methods:
+  direct_comparison:
+    - name: global_only
+      type: satd_internal
+      adv_dir: ""
+      enabled: true
+    - name: full_satd_v1
+      type: satd_internal
+      adv_dir: ""
+      enabled: true
+    - name: satd_v2_full
+      type: satd_internal
+      adv_dir: ""
+      enabled: true
+    - name: satd_v2_no_drop
+      type: satd_internal
+      adv_dir: ""
+      enabled: false
+    - name: satd_v2_no_cons
+      type: satd_internal
+      adv_dir: ""
+      enabled: false
+    - name: satd_v2_rep_stability
+      type: satd_internal
+      adv_dir: ""
+      enabled: false
+    - name: satd_v2_static
+      type: satd_internal
+      adv_dir: ""
+      enabled: false
+    - name: satd_v2_periodic
+      type: satd_internal
+      adv_dir: ""
+      enabled: false
+    - name: contribution_matched
+      type: satd_internal
+      adv_dir: ""
+      enabled: true
+    - name: random_split
+      type: satd_internal
+      adv_dir: ""
+      enabled: true
+    - name: shuffled_stability
+      type: satd_internal
+      adv_dir: ""
+      enabled: true
+    - name: foa_attack_external
+      type: external_adv_dir
+      adv_dir: /home/gpuadmin/dby/RAB/repos/FOA-Attack/foa_attack_output
+      enabled: false
+    - name: m_attack_external
+      type: external_adv_dir
+      adv_dir: ""
+      enabled: false
+  plug_in:
+    - name: foa_plugin_base
+      base_attack: foa
+      satd_module: none
+      enabled: false
+    - name: foa_plugin_stable_mask
+      base_attack: foa
+      satd_module: stable_mask
+      enabled: false
+    - name: foa_plugin_stable_fragile_routing
+      base_attack: foa
+      satd_module: stable_fragile_routing
+      enabled: false
+    - name: foa_plugin_random_mask_routing
+      base_attack: foa
+      satd_module: random_mask_routing
+      enabled: false
+    - name: foa_plugin_contribution_matched_routing
+      base_attack: foa
+      satd_module: contribution_matched_routing
+      enabled: false
+
+caption:
+  enabled: true
+  prompt: Describe this image in one concise sentence.
+  allow_mock_benchmark: false
+  existing_caption_file: ""
+  mock_caption_file: ""
+  blip_model_name: Salesforce/blip-image-captioning-base
+  blip_local_only: true
+  models:
+    - name: qwen_vl_local
+      backend: qwen_vl_local
+      enabled: true
+      python_path: /home/gpuadmin/anaconda3/envs/vlm/bin/python
+      model_path: /home/gpuadmin/.cache/huggingface/hub/models--Qwen--Qwen2.5-VL-3B-Instruct
+      api_provider: ""
+      api_env_key: ""
+    - name: qwen25_vl_7b_local
+      backend: qwen_vl_local
+      enabled: false
+      python_path: /home/gpuadmin/anaconda3/envs/vlm/bin/python
+      model_path: ""
+      api_provider: ""
+      api_env_key: ""
+    - name: llava_local
+      backend: llava_local
+      enabled: false
+      python_path: ""
+      model_path: /home/gpuadmin/.cache/huggingface/hub/models--llava-hf--llava-1.5-7b-hf
+      api_provider: ""
+      api_env_key: ""
+    - name: gpt4o
+      backend: api_caption
+      enabled: false
+      python_path: ""
+      model_path: ""
+      api_provider: openai
+      api_env_key: OPENAI_API_KEY
+    - name: gpt41
+      backend: api_caption
+      enabled: false
+      python_path: ""
+      model_path: ""
+      api_provider: openai
+      api_env_key: OPENAI_API_KEY
+    - name: gemini
+      backend: api_caption
+      enabled: false
+      python_path: ""
+      model_path: ""
+      api_provider: google
+      api_env_key: GOOGLE_API_KEY
+    - name: claude
+      backend: api_caption
+      enabled: false
+      python_path: ""
+      model_path: ""
+      api_provider: anthropic
+      api_env_key: ANTHROPIC_API_KEY
+
+semantic_judge:
+  enabled: false
+  backend: existing_score_csv_loader
+  model: gpt-4o-mini
+  api_provider: openai
+  api_env_key: OPENAI_API_KEY
+  api_keys_yaml: /home/gpuadmin/dby/RAB/repos/FOA-Attack/api_keys.yaml
+  threshold: 0.5
+  prompt_template: |
+    You are evaluating whether an adversarial image caption matches the semantics of a target image caption.
+    Return JSON only: {"score": float, "reason": string}
+
+    Target caption:
+    {target_caption}
+
+    Adversarial caption:
+    {adv_caption}
+  existing_score_csv: ""
+
+keyword_scoring:
+  enabled: true
+  exact: true
+  normalized: true
+  kmr_alpha: 1
+  kmr_beta: 2
+  kmr_gamma: all
+  target_valid_required: false
+
+outputs:
+  save_adv_images: true
+  save_captions: true
+  save_manifest: true
+  save_attack_audit: true
+  save_variant_summary: true
+  save_semantic_scores: true
